@@ -65,7 +65,7 @@ class AnomalyDetector:
             window=7, min_periods=1, center=True
         ).std()
 
-        rolling_std = rolling_std.replace(0, np.nan).fillna(method='ffill').fillna(
+        rolling_std = rolling_std.replace(0, np.nan).ffill().fillna(
             group[cost_col].std() or 1
         )
 

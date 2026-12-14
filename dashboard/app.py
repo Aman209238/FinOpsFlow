@@ -147,7 +147,7 @@ def load_sample_data(
                 # Base cost with some randomness
                 base_cost = np.random.uniform(10, 500)
                 # Add weekly pattern
-                day_of_week = date.dayofweek
+                day_of_week = date.day_of_week
                 weekly_factor = 1.3 if day_of_week >= 5 else 1.0
                 # Add occasional spikes
                 spike = np.random.choice([1, 1, 1, 1, 2, 5], p=[0.7, 0.15, 0.1, 0.03, 0.015, 0.005])

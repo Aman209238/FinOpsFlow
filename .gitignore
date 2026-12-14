@@ -225,3 +225,4 @@ venv/
 __pycache__/
 *.pyc
 *.duckdb
+finopsflow.db

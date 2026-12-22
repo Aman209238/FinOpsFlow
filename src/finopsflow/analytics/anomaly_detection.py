@@ -5,8 +5,20 @@ import numpy as np
 import pandas as pd
 
 
-def detect_anomalies(data, cost_column="effective_cost"):
-    """Detect unusual cloud spending with IQR-based analysis."""
+def detect_anomalies(
+    data,
+    cost_column="effective_cost",
+    iqr_multiplier=1.5
+):
+    """Detect unusual cloud spending using configurable IQR analysis."""
+
+    # Validate sensitivity multiplier.
+    if (
+        not isinstance(iqr_multiplier, (int, float, np.integer, np.floating))
+        or not np.isfinite(iqr_multiplier)
+        or iqr_multiplier <= 0
+    ):
+        raise ValueError("iqr_multiplier must be a positive finite number.")
 
     if data is None or data.empty:
         return pd.DataFrame()
@@ -25,8 +37,7 @@ def detect_anomalies(data, cost_column="effective_cost"):
     if df.empty:
         return pd.DataFrame()
 
-    # Ignore negative credits and zero-cost records when
-    # calculating unusual positive spending.
+    # Ignore negative credits and zero-cost records.
     positive_costs = df.loc[df[cost_column] > 0, cost_column]
 
     if len(positive_costs) < 4:
@@ -36,8 +47,8 @@ def detect_anomalies(data, cost_column="effective_cost"):
     q3 = positive_costs.quantile(0.75)
     iqr = q3 - q1
 
-    lower_limit = max(0, q1 - (1.5 * iqr))
-    upper_limit = q3 + (1.5 * iqr)
+    lower_limit = max(0, q1 - (iqr_multiplier * iqr))
+    upper_limit = q3 + (iqr_multiplier * iqr)
 
     anomalies = df[
         (df[cost_column] > upper_limit) |
@@ -73,13 +84,23 @@ def detect_anomalies(data, cost_column="effective_cost"):
 
     return anomalies.reset_index(drop=True)
 
+
 def detect_grouped_anomalies(
     data,
     cost_column="EffectiveCost",
     group_columns=("ProviderName",),
-    min_group_size=4
+    min_group_size=4,
+    iqr_multiplier=1.5
 ):
-    """Detect anomalies using separate baselines for each group."""
+    """Detect anomalies using separate configurable baselines for each group."""
+
+    # Validate sensitivity multiplier.
+    if (
+        not isinstance(iqr_multiplier, (int, float, np.integer, np.floating))
+        or not np.isfinite(iqr_multiplier)
+        or iqr_multiplier <= 0
+    ):
+        raise ValueError("iqr_multiplier must be a positive finite number.")
 
     if data is None or data.empty:
         return pd.DataFrame()
@@ -121,7 +142,8 @@ def detect_grouped_anomalies(
 
         anomalies = detect_anomalies(
             group_data,
-            cost_column=cost_column
+            cost_column=cost_column,
+            iqr_multiplier=iqr_multiplier
         )
 
         if not anomalies.empty:

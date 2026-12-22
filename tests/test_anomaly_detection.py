@@ -36,6 +36,7 @@ def test_missing_cost_column():
     with pytest.raises(ValueError):
         detect_anomalies(data)
 
+
 def test_anomaly_includes_severity_and_deviation():
     data = pd.DataFrame({
         "EffectiveCost": [10, 11, 12, 13, 14, 15, 16, 100]
@@ -58,6 +59,8 @@ def test_negative_credits_are_not_detected_as_anomalies():
     result = detect_anomalies(data)
 
     assert -50 not in result["effective_cost"].values
+
+
 def test_provider_wise_anomaly_detection():
     data = pd.DataFrame({
         "ProviderName": [
@@ -76,6 +79,8 @@ def test_provider_wise_anomaly_detection():
     assert len(result) == 1
     assert result.iloc[0]["ProviderName"] == "AWS"
     assert result.iloc[0]["EffectiveCost"] == 100
+
+
 def test_service_wise_anomaly_detection():
     data = pd.DataFrame({
         "ServiceName": [
@@ -94,6 +99,8 @@ def test_service_wise_anomaly_detection():
     assert len(result) == 1
     assert result.iloc[0]["ServiceName"] == "EC2"
     assert result.iloc[0]["EffectiveCost"] == 100
+
+
 def test_resource_wise_anomaly_detection():
     data = pd.DataFrame({
         "ResourceId": [
@@ -112,6 +119,8 @@ def test_resource_wise_anomaly_detection():
     assert len(result) == 1
     assert result.iloc[0]["ResourceId"] == "VM-1"
     assert result.iloc[0]["EffectiveCost"] == 100
+
+
 def test_missing_grouping_column():
     data = pd.DataFrame({
         "EffectiveCost": [10, 20, 30, 40]
@@ -123,6 +132,8 @@ def test_missing_grouping_column():
             cost_column="EffectiveCost",
             group_columns=("ProviderName",)
         )
+
+
 def test_insufficient_group_size():
     data = pd.DataFrame({
         "ProviderName": ["AWS", "AWS", "AWS"],
@@ -136,6 +147,8 @@ def test_insufficient_group_size():
     )
 
     assert result.empty
+
+
 def test_invalid_min_group_size():
     data = pd.DataFrame({
         "ProviderName": ["AWS", "AWS", "AWS", "AWS"],
@@ -149,6 +162,8 @@ def test_invalid_min_group_size():
             group_columns=("ProviderName",),
             min_group_size=2
         )
+
+
 def test_all_invalid_costs_return_empty_dataframe():
     data = pd.DataFrame({
         "effective_cost": ["invalid", "unknown", "N/A"]
@@ -202,357 +217,91 @@ def test_group_columns_as_string():
     assert set(result["detection_scope"]) == {"ProviderName"}
 
 
+def test_high_sensitivity_detects_more_anomalies():
+    data = pd.DataFrame({
+        "effective_cost": [10, 11, 12, 13, 14, 15, 16, 21]
+    })
 
+    high_sensitivity = detect_anomalies(
+        data, iqr_multiplier=1.5
+    )
+    low_sensitivity = detect_anomalies(
+        data, iqr_multiplier=3.0
+    )
 
+    assert len(high_sensitivity) == 1
+    assert low_sensitivity.empty
 
 
+def test_medium_sensitivity():
+    data = pd.DataFrame({
+        "effective_cost": [10, 11, 12, 13, 14, 15, 16, 22.5]
+    })
 
+    result = detect_anomalies(
+        data, iqr_multiplier=2.0
+    )
 
+    assert len(result) == 1
 
 
+def test_grouped_anomaly_detection_custom_sensitivity():
+    data = pd.DataFrame({
+        "ProviderName": ["AWS"] * 8,
+        "EffectiveCost": [10, 11, 12, 13, 14, 15, 16, 20]
+    })
 
+    result = detect_grouped_anomalies(
+        data,
+        cost_column="EffectiveCost",
+        group_columns="ProviderName",
+        iqr_multiplier=3.0
+    )
 
+    assert result.empty
 
 
+@pytest.mark.parametrize(
+    "multiplier", [0, -1, float("inf"), float("nan")]
+)
+def test_invalid_iqr_multiplier(multiplier):
+    data = pd.DataFrame({
+        "effective_cost": [10, 11, 12, 13, 14, 15, 16, 100]
+    })
 
+    with pytest.raises(ValueError):
+        detect_anomalies(data, iqr_multiplier=multiplier)
 
 
+def test_grouped_detection_rejects_invalid_multiplier():
+    data = pd.DataFrame({
+        "ProviderName": ["AWS"] * 4,
+        "EffectiveCost": [10, 11, 12, 100]
+    })
 
+    with pytest.raises(ValueError):
+        detect_grouped_anomalies(
+            data,
+            iqr_multiplier=0
+        )
 
 
+@pytest.mark.parametrize("multiplier", ["invalid", None])
+def test_invalid_iqr_multiplier_type(multiplier):
+    data = pd.DataFrame({
+        "effective_cost": [10, 11, 12, 13, 14, 15, 16, 100]
+    })
 
+    with pytest.raises(ValueError):
+        detect_anomalies(data, iqr_multiplier=multiplier)
 
 
+@pytest.mark.parametrize("multiplier", ["invalid", None])
+def test_grouped_detection_rejects_invalid_multiplier_type(multiplier):
+    data = pd.DataFrame({
+        "ProviderName": ["AWS"] * 4,
+        "EffectiveCost": [10, 11, 12, 100]
+    })
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+    with pytest.raises(ValueError):
+        detect_grouped_anomalies(data, iqr_multiplier=multiplier)

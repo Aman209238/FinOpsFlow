@@ -94,19 +94,27 @@ Windows PowerShell:
 .\venv\Scripts\Activate.ps1
 ```
 
-### 4. Install dependencies
+### 4. Configure Python package path
+
+Windows PowerShell:
+
+```powershell
+$env:PYTHONPATH = "src"
+```
+
+### 5. Install dependencies
 
 ```bash
 pip install -r requirements.txt
 ```
 
-### 5. Initialize the database
+### 6. Initialize the database
 
 ```bash
 python -m finopsflow.database.db_manager
 ```
 
-### 6. Run the dashboard
+### 7. Run the dashboard
 
 ```bash
 streamlit run app.py

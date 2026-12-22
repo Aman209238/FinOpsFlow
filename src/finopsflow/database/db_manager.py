@@ -107,3 +107,17 @@ def create_database():
 
 if __name__ == "__main__":
     create_database()
+def get_connection():
+    return duckdb.connect(DB_PATH)
+
+def insert_cost_data(df):
+    con = get_connection()
+    con.register("temp_df", df)
+    con.execute("INSERT INTO cloud_costs SELECT * FROM temp_df")
+    con.close()
+
+def fetch_all_costs():
+    con = get_connection()
+    df = con.execute("SELECT * FROM cloud_costs").fetchdf()
+    con.close()
+    return df

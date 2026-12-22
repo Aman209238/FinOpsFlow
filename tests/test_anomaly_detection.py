@@ -2,7 +2,10 @@
 import pandas as pd
 import pytest
 
-from finopsflow.analytics.anomaly_detection import detect_anomalies
+from finopsflow.analytics.anomaly_detection import (
+    detect_anomalies,
+    detect_grouped_anomalies
+)
 
 
 def test_detect_high_spending():
@@ -32,3 +35,474 @@ def test_missing_cost_column():
 
     with pytest.raises(ValueError):
         detect_anomalies(data)
+
+def test_anomaly_includes_severity_and_deviation():
+    data = pd.DataFrame({
+        "EffectiveCost": [10, 11, 12, 13, 14, 15, 16, 100]
+    })
+
+    result = detect_anomalies(data, cost_column="EffectiveCost")
+
+    assert not result.empty
+    assert "baseline_cost" in result.columns
+    assert "deviation_percentage" in result.columns
+    assert "anomaly_severity" in result.columns
+    assert result.iloc[0]["anomaly_severity"] == "Critical"
+
+
+def test_negative_credits_are_not_detected_as_anomalies():
+    data = pd.DataFrame({
+        "effective_cost": [10, 11, 12, 13, 14, 15, 16, 100, -50]
+    })
+
+    result = detect_anomalies(data)
+
+    assert -50 not in result["effective_cost"].values
+def test_provider_wise_anomaly_detection():
+    data = pd.DataFrame({
+        "ProviderName": [
+            "AWS", "AWS", "AWS", "AWS",
+            "Azure", "Azure", "Azure", "Azure"
+        ],
+        "EffectiveCost": [10, 11, 12, 100, 10, 11, 12, 13]
+    })
+
+    result = detect_grouped_anomalies(
+        data,
+        cost_column="EffectiveCost",
+        group_columns=("ProviderName",)
+    )
+
+    assert len(result) == 1
+    assert result.iloc[0]["ProviderName"] == "AWS"
+    assert result.iloc[0]["EffectiveCost"] == 100
+def test_service_wise_anomaly_detection():
+    data = pd.DataFrame({
+        "ServiceName": [
+            "EC2", "EC2", "EC2", "EC2",
+            "S3", "S3", "S3", "S3"
+        ],
+        "EffectiveCost": [10, 11, 12, 100, 20, 21, 22, 23]
+    })
+
+    result = detect_grouped_anomalies(
+        data,
+        cost_column="EffectiveCost",
+        group_columns=("ServiceName",)
+    )
+
+    assert len(result) == 1
+    assert result.iloc[0]["ServiceName"] == "EC2"
+    assert result.iloc[0]["EffectiveCost"] == 100
+def test_resource_wise_anomaly_detection():
+    data = pd.DataFrame({
+        "ResourceId": [
+            "VM-1", "VM-1", "VM-1", "VM-1",
+            "VM-2", "VM-2", "VM-2", "VM-2"
+        ],
+        "EffectiveCost": [10, 11, 12, 100, 20, 21, 22, 23]
+    })
+
+    result = detect_grouped_anomalies(
+        data,
+        cost_column="EffectiveCost",
+        group_columns=("ResourceId",)
+    )
+
+    assert len(result) == 1
+    assert result.iloc[0]["ResourceId"] == "VM-1"
+    assert result.iloc[0]["EffectiveCost"] == 100
+def test_missing_grouping_column():
+    data = pd.DataFrame({
+        "EffectiveCost": [10, 20, 30, 40]
+    })
+
+    with pytest.raises(ValueError):
+        detect_grouped_anomalies(
+            data,
+            cost_column="EffectiveCost",
+            group_columns=("ProviderName",)
+        )
+def test_insufficient_group_size():
+    data = pd.DataFrame({
+        "ProviderName": ["AWS", "AWS", "AWS"],
+        "EffectiveCost": [10, 20, 30]
+    })
+
+    result = detect_grouped_anomalies(
+        data,
+        cost_column="EffectiveCost",
+        group_columns=("ProviderName",)
+    )
+
+    assert result.empty
+def test_invalid_min_group_size():
+    data = pd.DataFrame({
+        "ProviderName": ["AWS", "AWS", "AWS", "AWS"],
+        "EffectiveCost": [10, 20, 30, 40]
+    })
+
+    with pytest.raises(ValueError):
+        detect_grouped_anomalies(
+            data,
+            cost_column="EffectiveCost",
+            group_columns=("ProviderName",),
+            min_group_size=2
+        )
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

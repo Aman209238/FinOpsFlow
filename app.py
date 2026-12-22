@@ -4,6 +4,16 @@ import io
 import pandas as pd
 import plotly.express as px
 import streamlit as st
+from reportlab.lib import colors
+from reportlab.lib.pagesizes import A4
+from reportlab.platypus import (
+    SimpleDocTemplate,
+    Paragraph,
+    Spacer,
+    Table,
+    TableStyle
+)
+from reportlab.lib.styles import getSampleStyleSheet
 
 from finopsflow.ingestion import detect_provider, get_ingestor
 from finopsflow.normalization import normalize_to_focus
@@ -538,7 +548,7 @@ st.markdown(
         -webkit-text-fill-color: #000000 !important;
         opacity: 1 !important;
     }
-    
+
     /* Preserve hero banner text */
     .main .hero-banner *,
     .main .hero-banner p,
@@ -547,12 +557,12 @@ st.markdown(
         color: #ffffff !important;
         -webkit-text-fill-color: unset !important;
     }
-    
+
     /* Preserve hero accent text */
     .main .hero-banner h1 span {
         color: #57e3b1 !important;
     }
-    
+
     /* Keep dashboard panel text unchanged */
     .main .panel-card *,
     .main .panel-title,
@@ -585,10 +595,11 @@ def make_chart_theme(fig, height=285):
     fig.update_yaxes(gridcolor="#edf1ee", zeroline=False)
     return fig
 
-
 def money_label(value, currency):
     if currency == "Multiple":
-        return f"{value:,.2f} (mixed currencies)"
+        return "Mixed currencies"
+    if value is None:
+        return "—"
     if currency == "Unknown":
         return f"{value:,.2f}"
     return f"{value:,.2f} {currency}"
@@ -718,15 +729,125 @@ def get_currency(data):
         return "Unknown"
 
     return values[0] if len(values) == 1 else "Multiple"
-
-
 def safe_total(data):
+    
     if data is None or data.empty or "EffectiveCost" not in data.columns:
         return 0.0
 
-    return float(data["EffectiveCost"].fillna(0).sum())
+    if get_currency(data) == "Multiple":
+        return None
 
+    return float(
+        pd.to_numeric(data["EffectiveCost"], errors="coerce")
+        .fillna(0)
+        .sum()
+    )
+def generate_pdf_report(data, currency, anomaly_data=None):
+    buffer = io.BytesIO()
 
+    doc = SimpleDocTemplate(
+        buffer,
+        pagesize=A4,
+        rightMargin=35,
+        leftMargin=35,
+        topMargin=40,
+        bottomMargin=40
+    )
+
+    styles = getSampleStyleSheet()
+    elements = []
+
+    # Report title
+    elements.append(
+        Paragraph(
+            "FinOpsFlow - Cloud Billing Report",
+            styles["Title"]
+        )
+    )
+    elements.append(Spacer(1, 15))
+
+    # Billing summary
+    total = safe_total(data)
+
+    total_text = (
+        "Mixed currencies"
+        if total is None
+        else money_label(total, currency)
+    )
+
+    elements.append(
+        Paragraph(
+            f"<b>Total Cloud Spend:</b> {total_text}",
+            styles["Normal"]
+        )
+    )
+
+    elements.append(
+        Paragraph(
+            f"<b>Billing Records:</b> {len(data)}",
+            styles["Normal"]
+        )
+    )
+
+    elements.append(Spacer(1, 15))
+
+    # Billing records table
+    elements.append(
+        Paragraph("Billing Summary", styles["Heading2"])
+    )
+
+    columns = [
+        col for col in [
+            "DetectedProvider",
+            "ServiceName",
+            "EffectiveCost",
+            "BillingCurrency"
+        ]
+        if col in data.columns
+    ]
+
+    if columns:
+        table_data = [columns]
+
+        for _, row in data[columns].head(25).iterrows():
+            table_data.append([
+                str(row[col])[:45]
+                for col in columns
+            ])
+
+        table = Table(table_data, repeatRows=1)
+
+        table.setStyle(TableStyle([
+            ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#123d30")),
+            ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+            ("GRID", (0, 0), (-1, -1), 0.5, colors.grey),
+            ("FONTSIZE", (0, 0), (-1, -1), 8),
+            ("PADDING", (0, 0), (-1, -1), 6),
+        ]))
+
+        elements.append(table)
+
+    elements.append(Spacer(1, 15))
+
+    # Anomaly summary
+    anomaly_count = (
+        len(anomaly_data)
+        if anomaly_data is not None
+        else 0
+    )
+
+    elements.append(
+        Paragraph(
+            f"<b>Anomalies Detected:</b> {anomaly_count}",
+            styles["Normal"]
+        )
+    )
+
+    doc.build(elements)
+
+    buffer.seek(0)
+
+    return buffer.getvalue()
 def section_title(title, subtitle):
     st.markdown(
         f'<div class="section-heading">{title}</div>'
@@ -854,6 +975,7 @@ if uploaded_files:
 
                 st.session_state["focus_df"] = focus_df
                 st.session_state["anomalies"] = anomalies
+                st.write("DEBUG - Provider-wise anomaly count:", len(anomalies))
                 st.session_state["processed_names"] = processed_names
                 st.session_state["file_signature"] = signature
 
@@ -895,7 +1017,6 @@ if focus_df is not None and not focus_df.empty:
         )
 
     st.session_state["anomalies"] = anomalies
-
 has_data = focus_df is not None and not focus_df.empty
 
 currency = get_currency(focus_df)
@@ -928,7 +1049,7 @@ if page == "Overview":
         )
 
         st.caption(
-            f"Loaded {len(processed_names)} file(s) · "
+            f"Loaded {len(processed_names)} file(s) | "
             f"{provider_count} provider(s) · Currency: {currency}"
         )
 
@@ -1291,11 +1412,17 @@ elif page == "Anomaly Monitoring":
 
     if not has_data:
         show_empty()
-
     elif anomalies is None or anomalies.empty:
-        st.success(
-            "No unusual spending detected in the uploaded records."
-        )
+        if detection_scope != "Overall":
+            st.info(
+                f"No anomalies detected for {detection_scope}. "
+                "Some groups may have fewer than 4 positive-cost records. "
+                "Upload more billing records for more reliable detection."
+            )
+        else:
+            st.success(
+                "No unusual spending detected in the uploaded records."
+            )
 
     else:
         st.warning(
@@ -1393,6 +1520,19 @@ elif page == "Reports":
             data=focus_df.to_csv(index=False).encode("utf-8"),
             file_name="finopsflow_billing_report.csv",
             mime="text/csv",
+            use_container_width=True
+        )
+        pdf_data = generate_pdf_report(
+            focus_df,
+            currency,
+            anomalies
+        )
+
+        st.download_button(
+            "Download billing report (PDF)",
+            data=pdf_data,
+            file_name="finopsflow_billing_report.pdf",
+            mime="application/pdf",
             use_container_width=True
         )
 

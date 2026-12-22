@@ -149,7 +149,57 @@ def test_invalid_min_group_size():
             group_columns=("ProviderName",),
             min_group_size=2
         )
+def test_all_invalid_costs_return_empty_dataframe():
+    data = pd.DataFrame({
+        "effective_cost": ["invalid", "unknown", "N/A"]
+    })
 
+    result = detect_anomalies(data)
+
+    assert result.empty
+
+
+def test_fewer_than_four_positive_costs_return_empty_dataframe():
+    data = pd.DataFrame({
+        "effective_cost": [100, 200, -50]
+    })
+
+    result = detect_anomalies(data)
+
+    assert result.empty
+
+
+def test_grouped_anomalies_empty_data():
+    data = pd.DataFrame()
+
+    result = detect_grouped_anomalies(data)
+
+    assert result.empty
+
+
+def test_grouped_anomalies_missing_cost_column():
+    data = pd.DataFrame({
+        "ProviderName": ["AWS", "AWS", "AWS", "AWS"]
+    })
+
+    with pytest.raises(ValueError):
+        detect_grouped_anomalies(data)
+
+
+def test_group_columns_as_string():
+    data = pd.DataFrame({
+        "ProviderName": ["AWS"] * 5,
+        "EffectiveCost": [100, 110, 120, 130, 1000]
+    })
+
+    result = detect_grouped_anomalies(
+        data,
+        cost_column="EffectiveCost",
+        group_columns="ProviderName"
+    )
+
+    assert not result.empty
+    assert set(result["detection_scope"]) == {"ProviderName"}
 
 
 

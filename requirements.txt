@@ -1,0 +1,12 @@
+
+streamlit
+pandas
+numpy
+plotly
+pyarrow
+reportlab
+duckdb
+
+# Testing
+pytest
+pytest-cov

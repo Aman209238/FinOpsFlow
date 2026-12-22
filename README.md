@@ -132,8 +132,8 @@ python -m pytest -v
 
 Latest verified test results:
 
-- Total tests: 30
-- Passed: 30
+- Total tests: 42
+- Passed: 42
 - Failed: 0
 - Anomaly detection module coverage: 100%
 

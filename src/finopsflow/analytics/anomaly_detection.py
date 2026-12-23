@@ -32,7 +32,9 @@ def detect_anomalies(
         df[cost_column], errors="coerce"
     )
 
-    df = df.dropna(subset=[cost_column]).copy()
+    df = df[
+        np.isfinite(df[cost_column])
+    ].copy()
 
     if df.empty:
         return pd.DataFrame()
@@ -110,6 +112,9 @@ def detect_grouped_anomalies(
 
     if isinstance(group_columns, str):
         group_columns = (group_columns,)
+
+    if not group_columns:
+        raise ValueError("group_columns must contain at least one column.")
 
     missing_columns = [
         column for column in group_columns

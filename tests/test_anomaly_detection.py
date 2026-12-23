@@ -305,3 +305,26 @@ def test_grouped_detection_rejects_invalid_multiplier_type(multiplier):
 
     with pytest.raises(ValueError):
         detect_grouped_anomalies(data, iqr_multiplier=multiplier)
+
+def test_infinite_cost_values_are_ignored():
+    data = pd.DataFrame({
+        "effective_cost": [10, 11, 12, 13, 14, 15, 16, float("inf")]
+    })
+
+    result = detect_anomalies(data)
+
+    assert result.empty
+
+
+def test_empty_group_columns_raise_value_error():
+    data = pd.DataFrame({
+        "ProviderName": ["AWS"] * 5,
+        "EffectiveCost": [10, 11, 12, 13, 100]
+    })
+
+    with pytest.raises(ValueError, match="group_columns"):
+        detect_grouped_anomalies(
+            data,
+            cost_column="EffectiveCost",
+            group_columns=()
+        )

@@ -21,6 +21,7 @@ from finopsflow.analytics.anomaly_detection import (
     detect_anomalies,
     detect_grouped_anomalies
 )
+from finopsflow.database.db_manager import insert_cost_data
 
 
 # --------------------------------------------------
@@ -954,6 +955,7 @@ st.markdown(
 # --------------------------------------------------
 # INGEST UPLOADED FILES ONCE PER FILE SET
 # --------------------------------------------------
+
 if uploaded_files:
     file_bytes = [file.getvalue() for file in uploaded_files]
 
@@ -963,7 +965,7 @@ if uploaded_files:
     )
 
     signature = hashlib.md5(
-        signature_source.encode()
+        signature_source.encode("utf-8")
     ).hexdigest()
 
     if st.session_state.get("file_signature") != signature:
@@ -973,13 +975,21 @@ if uploaded_files:
                     uploaded_files
                 )
 
+                inserted_count = insert_cost_data(
+                    focus_df,
+                    batch_signature=signature,
+                    source_files=processed_names
+                )
+
                 st.session_state["focus_df"] = focus_df
                 st.session_state["anomalies"] = anomalies
-                st.write("DEBUG - Provider-wise anomaly count:", len(anomalies))
                 st.session_state["processed_names"] = processed_names
                 st.session_state["file_signature"] = signature
 
-            st.sidebar.success("Billing data processed successfully.")
+            st.sidebar.success(
+                f"Billing data processed successfully. "
+                f"{inserted_count} new records saved to DuckDB."
+            )
 
         except Exception as error:
             st.error(f"Unable to process billing data: {error}")

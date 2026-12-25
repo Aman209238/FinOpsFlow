@@ -113,8 +113,6 @@ def create_database():
         con.close()
 
 
-if __name__ == "__main__":
-    create_database()
 # ---------------------------------------------------------
 # Dashboard database integration
 # ---------------------------------------------------------
@@ -299,5 +297,5 @@ def fetch_all_costs():
         ).fetchdf()
     finally:
         con.close()
-    if __name__ == "__main__":
-        create_database()
+if __name__ == "__main__":
+    create_database()

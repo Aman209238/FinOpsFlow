@@ -238,3 +238,8 @@ desktop.ini
 # Editor temporary files
 *.swp
 *.swo
+# Shared project exclusions
+venv/
+__pycache__/
+*.pyc
+finopsflow.db

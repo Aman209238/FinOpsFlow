@@ -10,3 +10,5 @@ duckdb
 # Testing
 pytest
 pytest-cov
+
+matplotlib

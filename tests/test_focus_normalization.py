@@ -16,6 +16,7 @@ from finopsflow.normalization import (
     dataframe_to_focus_table,
     normalize_to_focus,
     resolve_service_category,
+    to_cloud_costs_dataframe,
     to_unit_economics_dataframe,
 )
 from finopsflow.sample_data import (
@@ -80,6 +81,49 @@ def test_unit_economics_projection() -> None:
     assert ue_df.loc[0, "user_id"] == "User1"
     assert ue_df.loc[0, "api_calls"] == 1000
     assert ue_df.loc[0, "cost"] == pytest.approx(48.5)
+
+
+def test_cloud_costs_projection_matches_member3_schema() -> None:
+    expected_columns = [
+        "BillingPeriodStart",
+        "BillingPeriodEnd",
+        "ChargePeriodStart",
+        "ChargePeriodEnd",
+        "BillingAccountId",
+        "BillingAccountName",
+        "SubAccountId",
+        "SubAccountName",
+        "Provider",
+        "Publisher",
+        "ServiceName",
+        "ServiceCategory",
+        "ResourceId",
+        "ResourceName",
+        "ChargeCategory",
+        "ChargeClass",
+        "PricingCategory",
+        "ConsumedQuantity",
+        "ConsumedUnit",
+        "BilledCost",
+        "EffectiveCost",
+        "ListCost",
+        "BillingCurrency",
+        "CommitmentDiscountId",
+        "Tags",
+        "api_calls",
+        "user_id",
+    ]
+    azure_table = normalize_to_focus(
+        AzureBillingIngestor().ingest_dataframe(build_sample_azure_billing_dataframe())
+    )
+    cc_df = to_cloud_costs_dataframe(azure_table)
+
+    assert list(cc_df.columns) == expected_columns
+    assert cc_df.loc[0, "Provider"] == "Azure"
+    assert cc_df.loc[0, "Publisher"] == "Microsoft"
+    assert cc_df.loc[0, "user_id"] == "User1"
+    assert cc_df.loc[0, "api_calls"] == 1500
+    assert cc_df.loc[0, "ChargeClass"] == "Regular"
 
 
 def test_focus_validation_rejects_invalid_charge_category() -> None:

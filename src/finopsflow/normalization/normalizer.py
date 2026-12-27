@@ -398,3 +398,52 @@ def to_unit_economics_dataframe(focus_data: pa.Table | pd.DataFrame) -> pd.DataF
             "cost": df["EffectiveCost"].astype("float64"),
         }
     )
+
+
+def to_cloud_costs_dataframe(focus_data: pa.Table | pd.DataFrame) -> pd.DataFrame:
+    """Project normalized FOCUS 1.0 data to Member 3's DuckDB cloud_costs schema.
+
+    Matches the exact 27-column order expected by finopsflow.database.db_manager.
+    """
+    df = focus_data.to_pandas() if isinstance(focus_data, pa.Table) else focus_data.copy()
+    parsed_tags = df["Tags"].map(parse_tag_string)
+
+    user_ids = parsed_tags.map(lambda tags: tags.get("user_id", "unallocated"))
+    api_calls = pd.to_numeric(
+        parsed_tags.map(lambda tags: tags.get("api_calls", 0)),
+        errors="coerce",
+    ).fillna(0).astype("int64")
+
+    return pd.DataFrame(
+        {
+            "BillingPeriodStart": pd.to_datetime(df["BillingPeriodStart"], utc=True).dt.date,
+            "BillingPeriodEnd": pd.to_datetime(df["BillingPeriodEnd"], utc=True).dt.date,
+            "ChargePeriodStart": pd.to_datetime(df["ChargePeriodStart"], utc=True).dt.tz_localize(None),
+            "ChargePeriodEnd": pd.to_datetime(df["ChargePeriodEnd"], utc=True).dt.tz_localize(None),
+            "BillingAccountId": df["BillingAccountId"],
+            "BillingAccountName": df["BillingAccountName"],
+            "SubAccountId": df["SubAccountId"],
+            "SubAccountName": df["SubAccountName"],
+            "Provider": df["ProviderName"],
+            "Publisher": df["PublisherName"],
+            "ServiceName": df["ServiceName"],
+            "ServiceCategory": df["ServiceCategory"],
+            "ResourceId": df["ResourceId"],
+            "ResourceName": df["ResourceName"],
+            "ChargeCategory": df["ChargeCategory"],
+            "ChargeClass": df["ChargeCategory"].map(
+                lambda cat: "Correction" if cat == "Adjustment" else "Regular"
+            ),
+            "PricingCategory": "Standard",
+            "ConsumedQuantity": df["ConsumedQuantity"].astype("float64"),
+            "ConsumedUnit": df["ConsumedUnit"],
+            "BilledCost": df["BilledCost"].astype("float64"),
+            "EffectiveCost": df["EffectiveCost"].astype("float64"),
+            "ListCost": df["ListCost"].astype("float64"),
+            "BillingCurrency": df["BillingCurrency"],
+            "CommitmentDiscountId": None,
+            "Tags": df["Tags"],
+            "api_calls": api_calls,
+            "user_id": user_ids,
+        }
+    )

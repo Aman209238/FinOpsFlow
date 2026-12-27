@@ -16,6 +16,7 @@ from finopsflow.normalization.normalizer import (
     BaseFocusNormalizer,
     get_normalizer,
     normalize_to_focus,
+    to_cloud_costs_dataframe,
     to_unit_economics_dataframe,
 )
 from finopsflow.normalization.writer import (
@@ -39,6 +40,7 @@ __all__ = [
     "normalize_to_focus",
     "read_focus_parquet",
     "resolve_service_category",
+    "to_cloud_costs_dataframe",
     "to_unit_economics_dataframe",
     "validate_focus_table",
     "write_focus_parquet",

@@ -221,8 +221,25 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+# Temporary application backups
+app_backup*.py
+app_before_*.py
+
+# Local Streamlit configuration
+.streamlit/
+# Local DuckDB database
+*.duckdb
+*.duckdb.wal
+# Operating system files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Editor temporary files
+*.swp
+*.swo
+# Shared project exclusions
 venv/
 __pycache__/
 *.pyc
-*.duckdb
 finopsflow.db

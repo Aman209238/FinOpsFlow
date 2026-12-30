@@ -1,6 +1,12 @@
 pandas>=2.0.0
+numpy
 pyarrow>=14.0.0
 duckdb
 streamlit
 matplotlib
+plotly
+reportlab
+
+# Testing
 pytest>=7.4.0
+pytest-cov
